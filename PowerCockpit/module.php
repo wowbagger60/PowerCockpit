@@ -35,9 +35,9 @@ class PowerCockpit extends IPSModuleStrict
     private function Keys(): array { return ['TotalPower','VoltageA','VoltageB','VoltageC','PowerA','PowerB','PowerC','CurrentA','CurrentB','CurrentC']; }
     private function Defaults(): array
     {
-        return ['Voltage'=>[['End'=>207,'Color'=>0xE5AD22],['End'=>253,'Color'=>0x39A76B],['End'=>280,'Color'=>0xDB5149]],
-            'Total'=>[['End'=>22080,'Color'=>0x39A76B],['End'=>27600,'Color'=>0xE5AD22],['End'=>30000,'Color'=>0xDB5149]],
-            'Phase'=>[['End'=>7360,'Color'=>0x39A76B],['End'=>9200,'Color'=>0xE5AD22],['End'=>10000,'Color'=>0xDB5149]]];
+        return ['Voltage'=>[['End'=>207,'Color'=>0xE5AD22,'Level'=>1],['End'=>253,'Color'=>0x39A76B,'Level'=>0],['End'=>280,'Color'=>0xDB5149,'Level'=>2]],
+            'Total'=>[['End'=>22080,'Color'=>0x39A76B,'Level'=>0],['End'=>27600,'Color'=>0xE5AD22,'Level'=>1],['End'=>30000,'Color'=>0xDB5149,'Level'=>2]],
+            'Phase'=>[['End'=>7360,'Color'=>0x39A76B,'Level'=>0],['End'=>9200,'Color'=>0xE5AD22,'Level'=>1],['End'=>10000,'Color'=>0xDB5149,'Level'=>2]]];
     }
     private function PanelDefaults(): array
     {
@@ -78,6 +78,9 @@ class PowerCockpit extends IPSModuleStrict
         parent::ApplyChanges();
         $this->SetVisualizationType(version_compare(IPS_GetKernelVersion(),'9.1','>=') ? 2 : 1);
         $this->RegisterMessage(0,IPS_KERNELSTARTED);
+        if (!IPS_VariableProfileExists('PWRCP.Alarm')) { IPS_CreateVariableProfile('PWRCP.Alarm',VARIABLETYPE_INTEGER); IPS_SetVariableProfileIcon('PWRCP.Alarm','Warning'); }
+        foreach ([0=>['OK',0x39A76B],1=>['Warning',0xE5AD22],2=>['Alarm',0xDB5149]] as $level=>[$text,$color]) IPS_SetVariableProfileAssociation('PWRCP.Alarm',$level,$this->Translate($text),'',$color);
+        $this->RegisterVariableInteger('Alarm',$this->Translate('Warning level'),'PWRCP.Alarm',0);
         // Migration, references and messages need the complete object tree.
         if (IPS_GetKernelRunlevel()!==KR_READY) return;
         // Persist migration once; do not recreate panels after an intentional deletion.
@@ -89,6 +92,14 @@ class PowerCockpit extends IPSModuleStrict
                     if ($this->ReadPropertyInteger($key)<=0) IPS_SetProperty($this->InstanceID,$key,1);
                 }
                 IPS_SetProperty($this->InstanceID,'SchemaVersion',1); $changed=true;
+            }
+            if ($this->ReadPropertyInteger('SchemaVersion')<2) {
+                // Zones saved before the level column get a level derived from their color.
+                $rows=self::WithLevels($this->ReadPropertyString('VoltageZones'));
+                if (is_array($rows)) IPS_SetProperty($this->InstanceID,'VoltageZones',json_encode($rows,JSON_THROW_ON_ERROR));
+                foreach ($panels as &$panel) foreach (['TotalZones','PhaseZones'] as $zones) $panel[$zones]=self::WithLevels($panel[$zones]);
+                unset($panel);
+                IPS_SetProperty($this->InstanceID,'SchemaVersion',2); $changed=true;
             }
             foreach ($panels as &$panel) {
                 if ($panel['ID']==='' || isset($seen[$panel['ID']])) { $panel['ID']=bin2hex(random_bytes(8)); $changed=true; }
@@ -129,9 +140,43 @@ class PowerCockpit extends IPSModuleStrict
         $result=[];
         foreach ($rows as $row) {
             if (!isset($row['End'],$row['Color']) || !is_numeric($row['End']) || !is_finite((float)$row['End']) || (float)$row['End']<=$start || !is_numeric($row['Color']) || (int)$row['Color']<0 || (int)$row['Color']>0xFFFFFF) throw new Exception($this->Translate('Scale zones require increasing limits and valid colors'));
-            $result[]=['from'=>$start,'to'=>(float)$row['End'],'color'=>sprintf('#%06X',(int)$row['Color'])]; $start=(float)$row['End'];
+            $level=isset($row['Level']) && in_array((int)$row['Level'],[0,1,2],true)?(int)$row['Level']:self::ColorLevel((int)$row['Color']);
+            $result[]=['from'=>$start,'to'=>(float)$row['End'],'color'=>sprintf('#%06X',(int)$row['Color']),'level'=>$level]; $start=(float)$row['End'];
         }
         return $result;
+    }
+    private static function ColorLevel(int $color): int
+    {
+        // Red hues count as alarm, yellow and orange as warning, everything else as OK.
+        [$r,$g,$b]=[($color>>16)&255,($color>>8)&255,$color&255]; $max=max($r,$g,$b); $span=$max-min($r,$g,$b);
+        if ($max===0 || $span/$max<0.3) return 0;
+        $hue=$max===$r?fmod(60*($g-$b)/$span+360,360):($max===$g?60*($b-$r)/$span+120:60*($r-$g)/$span+240);
+        return $hue<20 || $hue>=330?2:($hue<70?1:0);
+    }
+    private static function WithLevels(mixed $rows): mixed
+    {
+        if (is_string($rows)) $rows=json_decode($rows,true);
+        if (!is_array($rows)) return $rows;
+        foreach ($rows as &$row) if (is_array($row) && !isset($row['Level']) && is_numeric($row['Color']??null)) $row['Level']=self::ColorLevel((int)$row['Color']);
+        unset($row);
+        return $rows;
+    }
+    private static function LevelAt(float $value, array $zones): int
+    {
+        foreach ($zones as $z) if ($value<$z['to']) return $z['level'];
+        return $zones[count($zones)-1]['level'];
+    }
+    private function AlarmLevel(array $snapshot): int
+    {
+        // Only displayed measurements count; statistics and currents have no zones.
+        $level=0;
+        if ($snapshot['config']['showVoltage']) foreach ($snapshot['voltage'] as $d) if ($d['value']!==null) $level=max($level,self::LevelAt($d['value'],$snapshot['config']['zones']['Voltage']));
+        foreach ($snapshot['panels'] as $p) foreach ($p['data'] as $key=>$d) {
+            $type=$key==='TotalPower'?'Total':(str_starts_with($key,'Power')?'Phase':null);
+            if ($type===null || $d['value']===null || !$p[$type==='Total'?'showTotal':'showPhase']) continue;
+            $level=max($level,self::LevelAt($d['value'],$p['zones'][$type]));
+        }
+        return $level;
     }
     private function ReadMeasurement(int $id): array
     {
@@ -174,7 +219,7 @@ class PowerCockpit extends IPSModuleStrict
         $zones=$this->Zones(0.0,$rows);
         if (!$bidirectional) return $zones;
         $negative=[];
-        foreach (array_reverse($zones) as $z) $negative[]=['from'=>-$z['to'],'to'=>-$z['from'],'color'=>$z['color']];
+        foreach (array_reverse($zones) as $z) $negative[]=['from'=>-$z['to'],'to'=>-$z['from'],'color'=>$z['color'],'level'=>$z['level']];
         return array_merge($negative,$zones);
     }
     private function SnapshotOrThrow(): array
@@ -206,7 +251,10 @@ class PowerCockpit extends IPSModuleStrict
     {
         // The slow fallback keeps deleted variables and the client clock offset current.
         $this->SetBuffer('RefreshPending',''); $this->SetTimerInterval('Refresh',60000);
-        $this->UpdateVisualizationValue(json_encode($this->Snapshot(),JSON_INVALID_UTF8_SUBSTITUTE));
+        $snapshot=$this->Snapshot();
+        // Write only on change so that triggers and ValueDelayed see real transitions. A faulty configuration keeps the last level.
+        if (!isset($snapshot['error']) && @IPS_GetObjectIDByIdent('Alarm',$this->InstanceID)!==false) { $level=$this->AlarmLevel($snapshot); if ($this->GetValue('Alarm')!==$level) $this->SetValue('Alarm',$level); }
+        $this->UpdateVisualizationValue(json_encode($snapshot,JSON_INVALID_UTF8_SUBSTITUTE));
     }
     public function RequestAction(string $Ident, mixed $Value): void { if ($Ident==='Refresh') $this->Refresh(); }
     public function GetVisualizationTile(): string
@@ -252,7 +300,8 @@ class PowerCockpit extends IPSModuleStrict
         $items[]=['type'=>'Label','caption'=>$voltage?'Each zone starts at the end of the previous one. Last upper limit = end of scale.':'The first zone starts at 0 W. Each subsequent zone starts at the end of the previous one.'];
         $items[]=['type'=>'List','name'=>$name.'Zones','rowCount'=>4,'add'=>true,'delete'=>true,'columns'=>[
             ['caption'=>$voltage?'To (V)':'To (W)','name'=>'End','width'=>'auto','add'=>$voltage?280:30000,'edit'=>['type'=>'NumberSpinner','digits'=>1]],
-            ['caption'=>'Color','name'=>'Color','width'=>'160px','add'=>0x39A76B,'edit'=>['type'=>'SelectColor']]]];
+            ['caption'=>'Color','name'=>'Color','width'=>'160px','add'=>0x39A76B,'edit'=>['type'=>'SelectColor']],
+            ['caption'=>'Warning level','name'=>'Level','width'=>'160px','add'=>0,'edit'=>['type'=>'Select','options'=>[['caption'=>'OK','value'=>0],['caption'=>'Warning','value'=>1],['caption'=>'Alarm','value'=>2]]]]]];
         return ['type'=>'ExpansionPanel','caption'=>$caption,'items'=>$items];
     }
     public function GetPanelForm(int $PhaseCount): string

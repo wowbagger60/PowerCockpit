@@ -25,8 +25,9 @@ queries, no energy balance.
 6. [Positive and negative power](#6-positive-and-negative-power)
 7. [Display and operation](#7-display-and-operation)
 8. [Freshness and missing values](#8-freshness-and-missing-values)
-9. [Support](#9-support)
-10. [Changelog](#10-changelog)
+9. [Warning level](#9-warning-level)
+10. [Support](#10-support)
+11. [Changelog](#11-changelog)
 
 ## 1. Requirements
 
@@ -189,7 +190,31 @@ check of their own.
 Unassigned measurements are hidden. Deleted or non-numeric variables are shown
 as «–» without a needle.
 
-## 9. Support
+## 9. Warning level
+
+The «Warning level» variable below the instance holds the highest warning state
+of all displayed measurements:
+
+| Value | Meaning |
+|---|---|
+| 0 | OK, all values in zones with warning level «OK» |
+| 1 | Warning, at least one value in a zone with warning level «Warning» |
+| 2 | Alarm, at least one value in a zone with warning level «Alarm» |
+
+Each scale zone has its own «Warning level» column for this. New zones start as
+«OK». Existing zones are set once during the update according to their color:
+red becomes «Alarm», yellow and orange «Warning», all other colors «OK».
+
+Voltages as well as total and phase power of all panels count, as long as their
+group is shown. Statistics, currents and the mains frequency do not count.
+Values outside the scale get the warning level of the first or last zone.
+Missing values are skipped; outdated values count with their last reading. With
+a faulty configuration, the variable keeps its last value.
+
+The variable is only written when it changes. To filter out short spikes, add a
+delay, for example with the ValueDelayed module.
+
+## 10. Support
 
 Please report questions and issues in the
 [PowerCockpit forum thread](https://community.symcon.de/t/tile-powercockpit-kachel-fuer-leistung-strom-und-spannung-beta-tester-mit-pv-oder-batterie-gesucht/144828) (German) or as a
@@ -198,6 +223,13 @@ Please report questions and issues in the
 This module is free of charge. Donations to support the author are gratefully
 accepted: PayPal to ueli.schweizer@cassanis.fr
 
-## 10. Changelog
+## 11. Changelog
+
+**1.1 Build 3:**
+
+- New «Warning level» variable with the highest warning state (0 OK,
+  1 warning, 2 alarm).
+- Scale zones have a «Warning level» column. Existing zones are preset
+  according to their color.
 
 **1.1 Build 2:** First public beta version.

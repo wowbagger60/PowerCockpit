@@ -62,6 +62,8 @@ bleiben in W.
 - Formular nach dem Speichern neu öffnen: Quellenmodus, zweite Variable,
   Vorzeichenumkehr und Skalenzonen müssen erhalten bleiben.
 - Wenn möglich auch auf Smartphone oder Tablet und im Vollbild prüfen.
+- Variable «Warnstufe»: Ein Wert in einer gelben Zone muss 1, in einer roten
+  Zone 2 ergeben, sonst 0. Auch negative Werte bei bidirektionaler Skala prüfen.
 
 ## Rückmeldung
 

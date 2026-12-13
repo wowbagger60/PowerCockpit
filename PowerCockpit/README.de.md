@@ -25,8 +25,9 @@ keine Archivabfrage, keine Energiebilanz.
 6. [Positive und negative Leistung](#6-positive-und-negative-leistung)
 7. [Anzeige und Bedienung](#7-anzeige-und-bedienung)
 8. [Aktualität und fehlende Werte](#8-aktualität-und-fehlende-werte)
-9. [Unterstützung](#9-unterstützung)
-10. [Änderungen](#10-änderungen)
+9. [Warnstufe](#9-warnstufe)
+10. [Unterstützung](#10-unterstützung)
+11. [Änderungen](#11-änderungen)
 
 ## 1. Voraussetzungen
 
@@ -190,7 +191,34 @@ Statistikvariablen haben keine eigene Aktualitätsprüfung.
 Nicht zugewiesene Messwerte werden ausgeblendet. Gelöschte oder nicht numerische
 Variablen erscheinen als «–» ohne Zeiger.
 
-## 9. Unterstützung
+## 9. Warnstufe
+
+Die Variable «Warnstufe» unterhalb der Instanz enthält den höchsten Warnzustand
+aller angezeigten Messwerte:
+
+| Wert | Bedeutung |
+|---|---|
+| 0 | OK, alle Werte in Zonen mit Warnstufe «OK» |
+| 1 | Warnung, mindestens ein Wert in einer Zone mit Warnstufe «Warnung» |
+| 2 | Alarm, mindestens ein Wert in einer Zone mit Warnstufe «Alarm» |
+
+Jede Skalenzone hat dafür eine eigene Spalte «Warnstufe». Neue Zonen beginnen
+mit «OK». Bestehende Zonen werden beim Update einmalig nach ihrer Farbe
+vorbelegt: Rot ergibt «Alarm», Gelb und Orange «Warnung», alle anderen Farben
+«OK».
+
+Berücksichtigt werden Spannungen sowie Gesamt- und Phasenleistungen aller
+Panels, soweit ihre Gruppe angezeigt wird. Statistikwerte, Stromstärken und die
+Netzfrequenz zählen nicht. Werte ausserhalb der Skala erhalten die Warnstufe der
+ersten bzw. letzten Zone. Fehlende Werte werden übersprungen, veraltete Werte
+zählen mit ihrem letzten Stand. Bei einer fehlerhaften Konfiguration behält die
+Variable ihren letzten Wert.
+
+Die Variable wird nur bei einer Änderung geschrieben. Um kurze Ausreisser
+auszufiltern, eignet sich eine Verzögerung, zum Beispiel mit dem Modul
+ValueDelayed.
+
+## 10. Unterstützung
 
 Fragen und Fehlermeldungen bitte im
 [Forenthread zu PowerCockpit](https://community.symcon.de/t/tile-powercockpit-kachel-fuer-leistung-strom-und-spannung-beta-tester-mit-pv-oder-batterie-gesucht/144828) oder als
@@ -199,6 +227,13 @@ Fragen und Fehlermeldungen bitte im
 Dieses Modul ist kostenlos. Schenkungen als Unterstützung für den Autor werden
 gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
-## 10. Änderungen
+## 11. Änderungen
+
+**1.1 Build 3:**
+
+- Neue Variable «Warnstufe» mit dem höchsten Warnzustand (0 OK, 1 Warnung,
+  2 Alarm).
+- Skalenzonen haben eine Spalte «Warnstufe». Bestehende Zonen werden nach ihrer
+  Farbe vorbelegt.
 
 **1.1 Build 2:** Erste öffentliche Beta-Version.

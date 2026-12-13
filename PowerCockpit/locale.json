@@ -70,7 +70,11 @@
       "Phase B (optional)": "Phase B (optional)",
       "Phase C": "Phase C",
       "Phase C (optional)": "Phase C (optional)",
-      "Mains frequency in Hz (optional, shown in the heading)": "Netzfrequenz in Hz (optional, erscheint in der Überschrift)"
+      "Mains frequency in Hz (optional, shown in the heading)": "Netzfrequenz in Hz (optional, erscheint in der Überschrift)",
+      "Warning level": "Warnstufe",
+      "OK": "OK",
+      "Warning": "Warnung",
+      "Alarm": "Alarm"
     }
   }
 }
