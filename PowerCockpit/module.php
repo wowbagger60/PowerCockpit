@@ -93,15 +93,18 @@ class PowerCockpit extends IPSModuleStrict
                 }
                 IPS_SetProperty($this->InstanceID,'SchemaVersion',1); $changed=true;
             }
-            if ($this->ReadPropertyInteger('SchemaVersion')<2) {
-                // Zones saved before the level column get a level derived from their color.
-                $rows=self::WithLevels($this->ReadPropertyString('VoltageZones'));
-                if (is_array($rows)) IPS_SetProperty($this->InstanceID,'VoltageZones',json_encode($rows,JSON_THROW_ON_ERROR));
-                foreach ($panels as &$panel) foreach (['TotalZones','PhaseZones'] as $zones) $panel[$zones]=self::WithLevels($panel[$zones]);
-                unset($panel);
-                IPS_SetProperty($this->InstanceID,'SchemaVersion',2); $changed=true;
-            }
+            // Zones saved before the level column get a level derived from their color.
+            $levels=$this->ReadPropertyInteger('SchemaVersion')<2;
+            if ($levels) { IPS_SetProperty($this->InstanceID,'SchemaVersion',2); $changed=true; }
+            // Rows added at the end of a zone list are stored in order of their upper limit.
+            $stored=json_decode($this->ReadPropertyString('VoltageZones'),true);
+            $rows=self::SortZones($levels?self::WithLevels($stored):$stored);
+            if (is_array($rows) && $rows!==$stored) { IPS_SetProperty($this->InstanceID,'VoltageZones',json_encode($rows,JSON_THROW_ON_ERROR)); $changed=true; }
             foreach ($panels as &$panel) {
+                foreach (['TotalZones','PhaseZones'] as $zones) {
+                    $rows=self::SortZones($levels?self::WithLevels($panel[$zones]):$panel[$zones]);
+                    if ($rows!==$panel[$zones]) { $panel[$zones]=$rows; $changed=true; }
+                }
                 if ($panel['ID']==='' || isset($seen[$panel['ID']])) { $panel['ID']=bin2hex(random_bytes(8)); $changed=true; }
                 $seen[$panel['ID']]=true;
             }
@@ -159,6 +162,14 @@ class PowerCockpit extends IPSModuleStrict
         if (!is_array($rows)) return $rows;
         foreach ($rows as &$row) if (is_array($row) && !isset($row['Level']) && is_numeric($row['Color']??null)) $row['Level']=self::ColorLevel((int)$row['Color']);
         unset($row);
+        return $rows;
+    }
+    private static function SortZones(mixed $rows): mixed
+    {
+        if (is_string($rows)) $rows=json_decode($rows,true);
+        if (!is_array($rows) || !array_is_list($rows)) return $rows;
+        foreach ($rows as $row) if (!is_array($row) || !is_numeric($row['End']??null)) return $rows;
+        usort($rows,fn($a,$b)=>(float)$a['End']<=>(float)$b['End']);
         return $rows;
     }
     private static function LevelAt(float $value, array $zones): int
@@ -298,7 +309,7 @@ class PowerCockpit extends IPSModuleStrict
         $items=[];
         if ($voltage) $items[]=['type'=>'NumberSpinner','name'=>'VoltageStart','caption'=>'From (first zone, V)','digits'=>1];
         $items[]=['type'=>'Label','caption'=>$voltage?'Each zone starts at the end of the previous one. Last upper limit = end of scale.':'The first zone starts at 0 W. Each subsequent zone starts at the end of the previous one.'];
-        $items[]=['type'=>'List','name'=>$name.'Zones','rowCount'=>4,'add'=>true,'delete'=>true,'columns'=>[
+        $items[]=['type'=>'List','name'=>$name.'Zones','rowCount'=>4,'add'=>true,'delete'=>true,'sort'=>['column'=>'End','direction'=>'ascending'],'columns'=>[
             ['caption'=>$voltage?'To (V)':'To (W)','name'=>'End','width'=>'auto','add'=>$voltage?280:30000,'edit'=>['type'=>'NumberSpinner','digits'=>1]],
             ['caption'=>'Color','name'=>'Color','width'=>'160px','add'=>0x39A76B,'edit'=>['type'=>'SelectColor']],
             ['caption'=>'Warning level','name'=>'Level','width'=>'160px','add'=>0,'edit'=>['type'=>'Select','options'=>[['caption'=>'OK','value'=>0],['caption'=>'Warning','value'=>1],['caption'=>'Alarm','value'=>2]]]]]];

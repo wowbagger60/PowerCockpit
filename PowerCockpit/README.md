@@ -76,9 +76,11 @@ value appears small in the «Voltages» heading, with two decimals and the same
 freshness check as the other measurements. It is only visible while the voltage
 group is shown.
 
-The scale zones start at the «From» value. Each row defines «To» and a color;
-each zone starts where the previous one ends, and the last «To» is the end of
-the scale. Default for new instances:
+The scale zones start at the «From» value. Each row defines «To», a color and a
+warning level; each zone starts where the previous one ends, and the last «To»
+is the end of the scale. The order of the rows does not matter: zones are
+sorted by «To», including the power zones of the panels. Default for new
+instances:
 
 | Range | Color |
 |---|---|
@@ -224,6 +226,9 @@ This module is free of charge. Donations to support the author are gratefully
 accepted: PayPal to ueli.schweizer@cassanis.fr
 
 ## 11. Changelog
+
+**1.1 Build 4:** Scale zones are sorted by their upper limit. A zone added at the
+end of the list no longer causes an invalid configuration.
 
 **1.1 Build 3:**
 

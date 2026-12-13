@@ -77,9 +77,11 @@ Wert erscheint klein in der Überschrift «Spannungen», mit zwei Nachkommastell
 und derselben Aktualitätsprüfung wie die übrigen Messwerte. Er ist nur sichtbar,
 wenn die Spannungsgruppe angezeigt wird.
 
-Die Skalenzonen beginnen beim Wert «Von». Jede Zeile legt «Bis» und eine Farbe
-fest; jede Zone schliesst an die vorherige an, das letzte «Bis» ist das
-Skalenende. Standard für neue Instanzen:
+Die Skalenzonen beginnen beim Wert «Von». Jede Zeile legt «Bis», eine Farbe und
+eine Warnstufe fest; jede Zone schliesst an die vorherige an, das letzte «Bis»
+ist das Skalenende. Die Reihenfolge der Zeilen spielt keine Rolle: Die Zonen
+werden nach «Bis» sortiert, auch die Leistungszonen der Panels. Standard für
+neue Instanzen:
 
 | Bereich | Farbe |
 |---|---|
@@ -228,6 +230,10 @@ Dieses Modul ist kostenlos. Schenkungen als Unterstützung für den Autor werden
 gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
 ## 11. Änderungen
+
+**1.1 Build 4:** Skalenzonen werden nach ihrem oberen Grenzwert sortiert. Eine
+am Ende der Liste hinzugefügte Zone führt nicht mehr zu einer ungültigen
+Konfiguration.
 
 **1.1 Build 3:**
 
